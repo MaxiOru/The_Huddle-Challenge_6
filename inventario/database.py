@@ -1,0 +1,89 @@
+"""
+Base de datos del microservicio de Inventario
+Maneja stock de productos
+"""
+
+import sqlite3
+
+# Modelo de datos para inventario
+class Inventario:
+    def __init__(self, producto_id, stock_disponible):
+        self.producto_id = producto_id
+        self.stock_disponible = stock_disponible
+    
+    # Convertir a diccionario para JSON
+    def to_dict(self):
+        return {
+            'producto_id': self.producto_id,
+            'stock_disponible': self.stock_disponible
+        }
+
+# Clase para manejo de base de datos
+class InventarioDB:
+    def __init__(self, db_path='inventario.db'):
+        self.db_path = db_path
+        self.init_db()
+    
+    # Inicializar base de datos con datos de prueba
+    def init_db(self):
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS inventario (
+                producto_id INTEGER PRIMARY KEY,
+                stock_disponible INTEGER NOT NULL DEFAULT 0
+            )
+        ''')
+        
+        # Insertar datos de prueba si la tabla está vacía
+        cursor.execute('SELECT COUNT(*) FROM inventario')
+        if cursor.fetchone()[0] == 0:
+            inventario_prueba = [
+                (1, 100),  # Remeras
+                (2, 50),   # Tazas
+                (3, 25)    # stikers
+            ]
+            cursor.executemany(
+                'INSERT INTO inventario (producto_id, stock_disponible) VALUES (?, ?)',
+                inventario_prueba
+            )
+        
+        conn.commit()
+        conn.close()
+    
+    # Obtener todos los productos del inventario
+    def obtener_todos_productos(self):
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT producto_id, stock_disponible FROM inventario')
+        rows = cursor.fetchall()
+        conn.close()
+        productos = []
+        for row in rows:
+            productos.append(Inventario(row[0], row[1]))
+        return productos
+
+    # Crear o actualizar el stock de un producto (upsert)
+    def guardar_stock(self, producto_id: int, stock_disponible: int) -> bool:
+        """
+        Guarda el stock para un producto. Si existe, actualiza; si no, crea.
+        Retorna True si se creó, False si se actualizó.
+        """
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        # Intentar actualizar primero
+        cursor.execute(
+            'UPDATE inventario SET stock_disponible = ? WHERE producto_id = ?',
+            (stock_disponible, producto_id)
+        )
+        created = False
+        if cursor.rowcount == 0:
+            # No existía, crear registro
+            cursor.execute(
+                'INSERT INTO inventario (producto_id, stock_disponible) VALUES (?, ?)',
+                (producto_id, stock_disponible)
+            )
+            created = True
+        conn.commit()
+        conn.close()
+        return created
