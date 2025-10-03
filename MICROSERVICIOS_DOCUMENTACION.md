@@ -8,36 +8,36 @@
 
 * GET /productos
 * GET /productos/1
-* POST /productos
-* DELETE /productos/1
+* POST /productos  (requiere Authorization: Bearer `<token>`)
+* DELETE /productos/1  (requiere Authorization: Bearer `<token>`)
 
 **Microservicio INVENTARIO (Puerto 5002)**
 
 * GET /inventario
-* POST /inventario
+* POST /inventario  (requiere Authorization: Bearer `<token>`)
 
-### Microservicio PEDIDOS (Puerto 5003)
+**Microservicio PEDIDOS (Puerto 5003)**
 
-* GET /pedidos
-* POST /pedidos
+* GET /pedidos  (requiere Authorization: Bearer `<token>`)
+* POST /pedidos  (requiere Authorization: Bearer `<token>`)
+* DELETE /pedidos/1  (requiere Authorization: Bearer `<token>`)
 
 - **Comunicación**: `pedidos/http_retry.py` → **PRODUCTOS** y **INVENTARIO**
 - **Flujo**:
 
   1. Verifica token de autenticación
   2. Valida datos requeridos (producto_id, cantidad, cliente)
-  3. **COMUNICACIÓN EXTERNA**: Verifica producto en servicio PRODUCTOS
+  3. **COMUNICACIÓN EXTERNA**: Verifica producto en servicio PRODUCTOS (Retry)
 
-  - Llama a `GET http://localhost:5001/productos/{producto_id}` (Circuit Breaker)
+  - Llama a `GET http://localhost:5001/productos/{producto_id}` (Retry)
 
-  4. **COMUNICACIÓN EXTERNA**: Verifica stock en servicio INVENTARIO
+  4. **COMUNICACIÓN EXTERNA**: Verifica stock en servicio INVENTARIO (Retry)
 
-  - Llama a `GET http://localhost:5002/inventario` (Circuit Breaker) y valida que `stock_disponible >= cantidad` para el `producto_id`
+  - Llama a `GET http://localhost:5002/inventario` (Retry) y valida que `stock_disponible >= cantidad` para el `producto_id`
 
   5. Si pasa las validaciones, llama a `db.crear(producto_id, cantidad, cliente)`
   6. Retorna ID del pedido creado
-- **Autenticación**: ✅ SÍ requiere Bearer Token
-- DELETE /pedidos/1
+- **Autenticación**: Sí, requiere Bearer Token en endpoints protegidos
 
 ---
 
@@ -64,7 +64,12 @@
 
 ## Prueba para Postman
 
+Usa en los endpoints protegidos el header:
+
+```
 Authorization: Bearer penguin_secret_token
+Content-Type: application/json
+```
 
 ---
 
@@ -97,13 +102,13 @@ Authorization: Bearer penguin_secret_token
   "stock_disponible": 120
 }
 
-Nota: `<TOKEN_DEL_INVENTARIO>` debe coincidir con `AUTH_TOKEN` del servicio de inventario (por defecto: `default-token` si no se configuró otro en .env).
+Nota: El token debe coincidir con `AUTH_TOKEN` definido en el `.env` del servicio correspondiente (por ejemplo, `penguin_secret_token`).
 
 ---
 
 ### PEDIDOS (Puerto 5003)
 
-**1. Listar pedidos (CON autenticación) - GET http://localhost:5003/pedidos**
+**1. Listar pedidos - GET http://localhost:5003/pedidos**
 
 **2. Crear pedido (CON autenticación) - POST http://localhost:5003/pedidos**
 

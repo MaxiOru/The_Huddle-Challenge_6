@@ -172,7 +172,7 @@ Pedidos (5003):
 
 ---
 
-## Datos de ejemplo (seed)
+## Datos de ejemplo
 
 Se cargan automáticamente en la primera ejecución:
 
